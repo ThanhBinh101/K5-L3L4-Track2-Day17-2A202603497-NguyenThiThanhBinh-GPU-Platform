@@ -1,0 +1,11 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: parcel-preprocess}
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+        - name: preprocess
+          image: example/parcel-preprocess:1
+          readinessProbe: {httpGet: {path: /ready, port: 8080}}

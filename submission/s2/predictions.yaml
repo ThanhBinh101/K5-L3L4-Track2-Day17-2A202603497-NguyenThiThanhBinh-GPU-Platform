@@ -1,0 +1,4 @@
+n_workers: 8
+w1_route_cost:   {threads: 1.0, processes: 5.0, async: 0.2, why: "Pure Python holds the GIL, so spawned processes should scale best."}
+w2_checksum:     {threads: 3.0, processes: 4.0, async: 0.2, why: "hashlib releases the GIL in C; threads can overlap the native work."}
+w3_remote_call:  {threads: 6.0, processes: 5.0, async: 8.0, why: "Socket waits are IO-bound; async should keep all requests in flight."}

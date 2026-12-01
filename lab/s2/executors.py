@@ -16,23 +16,34 @@ import asyncio
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 
+def _call_task(item):
+    fn, task = item
+    return fn(*task)
+
+
 def run_sequential(fn, tasks, n=1):
     return [fn(*t) for t in tasks]
 
 
 def run_threads(fn, tasks, n):
     with ThreadPoolExecutor(max_workers=n) as ex:
-        return list(ex.map(lambda t: fn(*t), tasks))
+        return list(ex.map(_call_task, [(fn, t) for t in tasks]))
 
 
 def run_processes(fn, tasks, n):
     with ProcessPoolExecutor(max_workers=n) as ex:
-        return list(ex.map(lambda t: fn(*t), tasks))
+        return list(ex.map(_call_task, [(fn, t) for t in tasks]))
 
 
 async def run_async(afn, tasks, n):
     """Run `afn(*task)` coroutines with at most n in flight. Return results in task order."""
-    raise NotImplementedError("TODO: section 2, stage 4")
+    sem = asyncio.Semaphore(n)
+
+    async def one(task):
+        async with sem:
+            return await afn(*task)
+
+    return await asyncio.gather(*(one(t) for t in tasks))
 
 
 RUNNERS = {"sequential": run_sequential, "threads": run_threads, "processes": run_processes}

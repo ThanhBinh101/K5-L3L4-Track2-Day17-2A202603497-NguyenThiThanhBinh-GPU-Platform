@@ -58,7 +58,27 @@ def policy_queue(obs: Obs, mem: dict) -> int:
       * a burst that lasts less than one cold start
       * scaling down too eagerly, then paying the cold start again
     """
-    raise NotImplementedError("TODO: section 2, stage 6")
+    current = max(MIN_WORKERS, obs.ready + obs.starting)
+    cap = max(0.1, obs.capacity)
+    # Size for the queue plus the work arriving during one cold-start interval.
+    # Starting workers are counted in the capacity estimate only as future help.
+    # Reserve two cold-start intervals: one absorbs the burst while workers
+    # start and one covers the next decision point if it persists.
+    demand = obs.waiting + obs.running + 2.0 * obs.capacity * max(0.0, obs.cold_s)
+    target = max(MIN_WORKERS, math.ceil(demand / (cap * max(1.0, DECIDE_EVERY))))
+    if obs.waiting == 0 and obs.running == 0:
+        target = MIN_WORKERS
+    # Hysteresis avoids repeatedly paying cold-start cost for short bursts.
+    last = mem.get("last_target", current)
+    if target < current:
+        low_since = mem.setdefault("low_since", obs.t)
+        if obs.t - low_since < 2 * DECIDE_EVERY:
+            target = current
+    else:
+        mem.pop("low_since", None)
+    target = max(target, min(current, obs.ready))
+    mem["last_target"] = target
+    return min(MAX_WORKERS, target)
 
 
 POLICIES = {"cpu": policy_cpu, "queue": policy_queue}
